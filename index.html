@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hacknet · Ghost Protocol</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0c0e;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', 'Consolas', 'Courier New', monospace;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 16px;
+            color: #b0c4b0;
+            line-height: 1.5;
+            overflow: hidden;
+        }
+
+        .desktop {
+            position: relative;
+            width: 100%;
+            max-width: 1200px;
+            height: 92vh;
+            max-height: 820px;
+            background: #0e1217;
+            border-radius: 10px;
+            box-shadow: 0 0 0 1px #2a3a3a, 0 12px 28px rgba(0, 0, 0, 0.9);
+            overflow: hidden;
+            border: 1px solid #1f2a2a;
+        }
+
+        .desktop::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: 
+                radial-gradient(circle at 20% 30%, rgba(20, 40, 40, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 70%, rgba(30, 20, 40, 0.15) 0%, transparent 50%),
+                repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 20, 20, 0.03) 2px, rgba(0, 20, 20, 0.03) 4px);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .taskbar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 40px;
+            background: #0c1013;
+            border-top: 1px solid #1d2a2a;
+            display: flex;
+            align-items: center;
+            padding: 0 8px;
+            gap: 4px;
+            z-index: 100;
+            user-select: none;
+        }
+
+        .taskbar .start {
+            color: #6a9e9e;
+            font-size: 13px;
+            padding: 4px 12px;
+            border-radius: 4px;
+            cursor: default;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            border: 1px solid transparent;
+        }
+
+        .taskbar .start:hover {
+            background: #141e1e;
+            border-color: #1f2e2e;
+        }
+
+        .taskbar .task-item {
+            color: #7a9e9e;
+            font-size: 11px;
+            padding: 4px 12px;
+            border-radius: 3px;
+            background: #101a1a;
+            border: 1px solid #1f2e2e;
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: background 0.1s;
+            max-width: 140px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .taskbar .task-item.active {
+            background: #1a2e2e;
+            border-color: #2a4040;
+            color: #a0c9c9;
+        }
+
+        .taskbar .clock {
+            margin-left: auto;
+            color: #5a8282;
+            font-size: 11px;
+            padding: 0 8px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .window {
+            position: absolute;
+            background: #0e1217;
+            border: 1px solid #2a3a3a;
+            border-radius: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 10;
+            min-width: 420px;
+            min-height: 300px;
+        }
+
+        .window.terminal-window {
+            top: 20px;
+            left: 20px;
+            width: 680px;
+            height: 540px;
+            z-index: 20;
+        }
+
+        .window.desktop-window {
+            top: 80px;
+            left: 720px;
+            width: 440px;
+            height: 420px;
+            z-index: 15;
+        }
+
+        .window.mail-window {
+            top: 340px;
+            left: 100px;
+            width: 560px;
+            height: 360px;
+            z-index: 12;
+            display: none;
+        }
+
+        .window-header {
+            display: flex;
+            align-items: center;
+            background: #0c1013;
+            padding: 6px 12px;
+            border-bottom: 1px solid #1d2a2a;
+            flex-shrink: 0;
+            user-select: none;
+            gap: 8px;
+        }
+
+        .window-header .dots {
+            display: flex;
+            gap: 6px;
+        }
+
+        .window-header .dots span {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #1f2e2e;
+        }
+
+        .window-header .dots span:first-child { background: #6b3a3a; }
+        .window-header .dots span:nth-child(2) { background: #7a6b3a; }
+        .window-header .dots span:last-child { background: #3a6b4a; }
+
+        .window-header .title {
+            flex: 1;
+            font-size: 11px;
+            color: #7a9e9e;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .window-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 16px;
+            font-size: 13px;
+            line-height: 1.6;
+            scrollbar-width: thin;
+            scrollbar-color: #2a4040 #0a1010;
+        }
+
+        .window-content::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .window-content::-webkit-scrollbar-track {
+            background: #0a1010;
+        }
+
+        .window-content::-webkit-scrollbar-thumb {
+            background: #2a4040;
+            border-radius: 3px;
+        }
+
+        .line {
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-bottom: 2px;
+            color: #b8cfcf;
+        }
+
+        .line.sys { color: #6e9c9c; }
+        .line.err { color: #b87c7c; }
+        .line.ok { color: #8fc99e; }
+        .line.info { color: #7d9e9e; }
+        .line.warn { color: #c9b87c; }
+        .line.story { color: #b8c4e0; }
+        .line.social { color: #b8a0c9; }
+        .line.hack { color: #d4a0a0; }
+        .line.connection { color: #a0c9d4; }
+        .line.alert { color: #d47c7c; font-weight: 500; }
+
+        .line .prompt {
+            color: #6a9e9e;
+            font-weight: 500;
+            margin-right: 6px;
+            user-select: none;
+        }
+
+        .input-line {
+            display: flex;
+            align-items: center;
+            background: #0a1013;
+            padding: 6px 16px 12px 16px;
+            border-top: 1px solid #1a2828;
+            font-size: 13px;
+            flex-shrink: 0;
+            gap: 6px;
+        }
+
+        .input-line .prompt-symbol {
+            color: #6a9e9e;
+            font-weight: 600;
+            font-size: 14px;
+            user-select: none;
+        }
+
+        .input-line .prompt-path {
+            color: #5a8282;
+            font-weight: 400;
+            user-select: none;
+            font-size: 12px;
+            margin-right: 4px;
+        }
+
+        .input-line input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #c0dede;
+            font-family: inherit;
+            font-size: 13px;
+            flex: 1;
+            padding: 5px 0;
+            caret-color: #77aa99;
+        }
+
+        .input-line input::placeholder {
+            color: #3f5a5a;
+            opacity: 0.7;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #0c1115;
+            padding: 4px 12px;
+            font-size: 10px;
+            color: #4a6e6e;
+            border-top: 1px solid #1a2828;
+            letter-spacing: 0.3px;
+            flex-shrink: 0;
+            user-select: none;
+        }
+
+        .status-bar span {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-bar .led {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            background: #3f7a6a;
+            border-radius: 50%;
+            box-shadow: 0 0 4px #3f7a6a80;
+        }
+
+        .status-bar .led.warn {
+            background: #c9b87c;
+            box-shadow: 0 0 4px #c9b87c80;
+        }
+
+        .status-bar .led.danger {
+            background: #b87c7c;
+            box-shadow: 0 0 4px #b87c7c80;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 6px;
+            height: 14px;
+            background: #88bbaa;
+            vertical-align: text-bottom;
+            margin-left: 3px;
+            animation: blink 1.2s step-end infinite;
+        }
+
+        .desktop-icon {
+            position: absolute;
+            width: 70px;
+            text-align: center;
+            cursor: pointer;
+            padding: 8px 4px;
+            border-radius: 4px;
+            transition: background 0.1s;
+            user-select: none;
+            z-index: 5;
+        }
+
+        .desktop-icon:hover {
+            background: rgba(40, 60, 60, 0.3);
+        }
+
+        .desktop-icon .icon {
+            font-size: 28px;
+            color: #7a9e9e;
+            margin-bottom: 4px;
+        }
+
+        .desktop-icon .label {
+            font-size: 10px;
+            color: #8aaeae;
+            letter-spacing: 0.3px;
+        }
+
+        .desktop-icon.mail-icon {
+            top: 20px;
+            right: 20px;
+        }
+
+        .desktop-icon.terminal-icon {
+            top: 20px;
+            right: 100px;
+        }
+
+        .desktop-icon.targets-icon {
+            top: 100px;
+            right: 20px;
+        }
+
+        .desktop-icon.contacts-icon {
+            top: 100px;
+            right: 100px;
+        }
+
+        .exposure-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #0a1010;
+            z-index: 150;
+        }
+
+        .exposure-bar .fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #3f7a6a, #c9b87c, #b87c7c);
+            transition: width 0.5s ease;
+        }
+
+        .exposure-warning {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1a1013;
+            border: 1px solid #6b3a3a;
+            color: #d47c7c;
+            padding: 4px 16px;
+            border-radius: 4px;
+            font-size: 11px;
+            z-index: 200;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            display: none;
+        }
+
+        .exposure-warning.active {
+            display: block;
+        }
+
+        .mail-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .mail-item {
+            padding: 8px 12px;
+            background: #101a1a;
+            border: 1px solid #1a2828;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+
+        .mail-item:hover {
+            background: #141e1e;
+            border-color: #2a4040;
+        }
+
+        .mail-item .from {
+            color: #8fc99e;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .mail-item .subject {
+            color: #b8cfcf;
+            font-size: 12px;
+        }
+
+        .mail-item .preview {
+            color: #5a8282;
+            font-size: 11px;
+            margin-top: 2px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .mail-detail {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .mail-detail.active {
+            display: flex;
+        }
+
+        .mail-detail .back {
+            color: #6a9e9e;
+            font-size: 11px;
+            cursor: pointer;
+            padding: 4px 0;
+        }
+
+        .mail-detail .back:hover {
+            color: #a0c9c9;
+        }
+
+        .mail-detail .meta {
+            font-size: 11px;
+            color: #5a8282;
+            border-bottom: 1px solid #1a2828;
+            padding-bottom: 6px;
+        }
+
+        .mail-detail .body {
+            color: #b8cfcf;
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .contact-item {
+            padding: 8px 12px;
+            background: #101a1a;
+            border: 1px solid #1a2828;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background 0.1s;
+        }
+
+        .contact-item:hover {
+            background: #141e1e;
+            border-color: #2a4040;
+        }
+
+        .contact-item .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #1a2e2e;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #6a9e9e;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .contact-item .info {
+            flex: 1;
+        }
+
+        .contact-item .name {
+            color: #b8cfcf;
+            font-size: 12px;
+        }
+
+        .contact-item .status {
+            font-size: 10px;
+            color: #5a8282;
+        }
+
+        .contact-item .status.online {
+            color: #8fc99e;
+        }
+
+        .target-item {
+            padding: 8px 12px;
+            background: #101a1a;
+            border: 1px solid #1a2828;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .target-item .name {
+            color: #b8cfcf;
+            font-size: 12px;
+        }
+
+        .target-item .ip {
+            color: #5a8282;
+            font-size: 11px;
+        }
+
+        .target-item .status {
+            font-size: 10px;
+            padding: 2px 6px;
+            border-radius: 3px;
+        }
+
+        .target-item .status.unknown {
+            background: #1a1a1a;
+            color: #6a6a6a;
+        }
+
+        .target-item .status.scanned {
+            background: #1a2e1a;
+            color: #8fc99e;
+        }
+
+        .target-item .status.hacked {
+            background: #2e1a1a;
+            color: #d47c7c;
+        }
+
+        .hint-box {
+            background: #101a1a;
+            border: 1px solid #2a4040;
+            border-radius: 4px;
+            padding: 8px 12px;
+            margin-top: 8px;
+            font-size: 11px;
+            color: #7a9e9e;
+        }
+
+        .hint-box .title {
+            color: #8fc99e;
+            margin-bottom: 4px;
+            font-weight: 500;
+        }
+
+        @media (max-width: 900px) {
+            .window.terminal-window {
+                width: calc(100% - 40px);
+                left: 20px;
+                height: 45%;
+                top: 20px;
+            }
+            .window.desktop-window {
+                width: calc(100% - 40px);
+                left: 20px;
+                top: 50%;
+                height: 40%;
+            }
+            .window.mail-window {
+                width: calc(100% - 40px);
+                left: 20px;
+                top: 20%;
+                height: 50%;
+            }
+            .desktop-icon {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="desktop">
+        <div class="exposure-bar"><div class="fill" id="exposureFill"></div></div>
+        <div class="exposure-warning" id="exposureWarning">⚠ 注意：Nexus安全团队正在追踪你</div>
+
+        <div class="desktop-icon terminal-icon" onclick="document.querySelector('.terminal-window').style.zIndex = 30; document.querySelector('.terminal-window').style.display = 'flex';">
+            <div class="icon">⬛</div>
+            <div class="label">终端</div>
+        </div>
+        <div class="desktop-icon mail-icon" onclick="document.querySelector('.mail-window').style.display = 'flex'; document.querySelector('.mail-window').style.zIndex = 25;">
+            <div class="icon">✉</div>
+            <div class="label">邮件</div>
+        </div>
+        <div class="desktop-icon contacts-icon" onclick="document.querySelector('.contacts-window').style.display = 'flex'; document.querySelector('.contacts-window').style.zIndex = 25;">
+            <div class="icon">👤</div>
+            <div class="label">联系人</div>
+        </div>
+        <div class="desktop-icon targets-icon" onclick="document.querySelector('.targets-window').style.display = 'flex'; document.querySelector('.targets-window').style.zIndex = 25;">
+            <div class="icon">◎</div>
+            <div class="label">目标</div>
+        </div>
+
+        <div class="window terminal-window">
+            <div class="window-header">
+                <div class="dots"><span></span><span></span><span></span></div>
+                <div class="title">terminal — ghost@home</div>
+            </div>
+            <div class="window-content" id="output"></div>
+            <div class="input-line">
+                <span class="prompt-symbol">$</span>
+                <span class="prompt-path" id="promptPath">~</span>
+                <input type="text" id="cmdInput" placeholder="输入指令 (help 查看)" autofocus spellcheck="false" autocomplete="off">
+            </div>
+            <div class="status-bar">
+                <span><span class="led" id="proxyLed"></span> PROXY: ACTIVE · 45.33.12.7</span>
+                <span id="exposureStatus">暴露: 0%</span>
+            </div>
+        </div>
+
+        <div class="window desktop-window">
+            <div class="window-header">
+                <div class="dots"><span></span><span></span><span></span></div>
+                <div class="title">ghost@home — 桌面</div>
+            </div>
+            <div class="window-content">
+                <div style="display: flex; flex-direction: column; gap: 12px;">
+                    <div style="color: #6a9e9e; font-size: 11px; letter-spacing: 1px;">// 快捷操作</div>
+                    <div class="hint-box">
+                        <div class="title">当前任务</div>
+                        <div id="taskHint">与Bit聊天，了解Hacknet论坛。</div>
+                    </div>
+                    <div class="hint-box">
+                        <div class="title">安全状态</div>
+                        <div id="securityHint">代理已启用。注意：所有入侵操作都会增加暴露度。</div>
+                    </div>
+                    <div style="color: #6a9e9e; font-size: 11px; letter-spacing: 1px; margin-top: 8px;">// 系统信息</div>
+                    <div style="font-size: 11px; color: #5a8282; line-height: 1.8;">
+                        <div>用户: ghost</div>
+                        <div>权限: user</div>
+                        <div>代理: 45.33.12.7 (活跃)</div>
+                        <div>目标: Nexus 黑镜计划</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="window mail-window">
+            <div class="window-header">
+                <div class="dots"><span></span><span></span><span></span></div>
+                <div class="title">邮件 — 收件箱</div>
+                <span style="color: #6a9e9e; font-size: 10px; cursor: pointer;" onclick="document.querySelector('.mail-window').style.display='none'">✕</span>
+            </div>
+            <div class="window-content" id="mailContent">
+                <div class="mail-list" id="mailList"></div>
+                <div class="mail-detail" id="mailDetail">
+                    <div class="back" onclick="showMailList()">← 返回收件箱</div>
+                    <div class="meta" id="mailMeta"></div>
+                    <div class="body" id="mailBody"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="window contacts-window" style="display: none;">
+            <div class="window-header">
+                <div class="dots"><span></span><span></span><span></span></div>
+                <div class="title">联系人 — Hacknet论坛</div>
+                <span style="color: #6a9e9e; font-size: 10px; cursor: pointer;" onclick="document.querySelector('.contacts-window').style.display='none'">✕</span>
+            </div>
+            <div class="window-content" id="contactsContent"></div>
+        </div>
+
+        <div class="window targets-window" style="display: none;">
+            <div class="window-header">
+                <div class="dots"><span></span><span></span><span></span></div>
+                <div class="title">目标 — 已知主机</div>
+                <span style="color: #6a9e9e; font-size: 10px; cursor: pointer;" onclick="document.querySelector('.targets-window').style.display='none'">✕</span>
+            </div>
+            <div class="window-content" id="targetsContent"></div>
+        </div>
+
+        <div class="taskbar">
+            <div class="start">⌘ 开始</div>
+            <div class="task-item active" onclick="document.querySelector('.terminal-window').style.zIndex = 30;">终端</div>
+            <div class="task-item" onclick="document.querySelector('.mail-window').style.display='flex'; document.querySelector('.mail-window').style.zIndex = 25;">邮件</div>
+            <div class="task-item" onclick="document.querySelector('.contacts-window').style.display='flex'; document.querySelector('.contacts-window').style.zIndex = 25;">联系人</div>
+            <div class="task-item" onclick="document.querySelector('.targets-window').style.display='flex'; document.querySelector('.targets-window').style.zIndex = 25;">目标</div>
+            <div class="clock" id="clock">00:00:00</div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            "use strict";
+
+            const outputEl = document.getElementById('output');
+            const inputEl = document.getElementById('cmdInput');
+            const promptPathEl = document.getElementById('promptPath');
+            const exposureFill = document.getElementById('exposureFill');
+            const exposureWarning = document.getElementById('exposureWarning');
+            const exposureStatus = document.getElementById('exposureStatus');
+            const taskHint = document.getElementById('taskHint');
+            const securityHint = document.getElementById('securityHint');
+
+            let history = [];
+            let historyIndex = -1;
+            let currentPath = '~';
+            let currentDir = '/home/ghost';
+
+            let gameState = {
+                phase: 'intro',
+                exposure: 0,
+                maxExposure: 100,
+                storyFlags: {},
+                inventory: [],
+                contacts: {
+                    'Bit': { online: true, trust: 60, bio: 'Hacknet论坛的活跃用户。擅长社会工程学。' },
+                    'CSEC': { online: true, trust: 40, bio: '网络安全组织成员。可以提供工具和情报。' },
+                    'Entropy': { online: true, trust: 20, bio: '前Nexus员工。掌握内部系统漏洞。' },
+                    'TheGibson': { online: true, trust: 10, bio: '老派黑客。知道很多旧系统的后门。' }
+                },
+                currentContact: null,
+                chatMode: false,
+                activeConnection: null,
+                connectionTarget: null,
+                files: {
+                    '/home/ghost': ['readme.txt', '.ssh', 'tools', 'notes'],
+                    '/home/ghost/tools': ['port_scanner.exe', 'password_cracker.exe', 'ssh_client.exe', 'decryptor.exe'],
+                    '/home/ghost/.ssh': ['known_hosts', 'id_rsa', 'id_rsa.pub'],
+                    '/': ['home', 'etc', 'var', 'opt', 'bin'],
+                    '/etc': ['passwd', 'shadow', 'hosts', 'blacknet.conf'],
+                    '/var/log': ['auth.log', 'syslog'],
+                    '/opt': ['ghost_protocol']
+                }
+            };
+
+            const targets = {
+                'nexus-gateway': {
+                    ip: '10.77.0.1',
+                    ports: [22, 80, 443, 8080],
+                    vulnerability: 'CVE-2024-7734',
+                    requires: ['nexus_access_key'],
+                    data: '黑镜计划数据库',
+                    storyFlag: 'hackedGateway',
+                    exposureOnHack: 20
+                },
+                'nexus-db': {
+                    ip: '10.77.0.2',
+                    ports: [3306, 5432],
+                    vulnerability: '默认密码',
+                    requires: ['nexus_db_creds'],
+                    data: '用户监控记录',
+                    storyFlag: 'hackedDB',
+                    exposureOnHack: 30
+                },
+                'entropy-pc': {
+                    ip: '192.168.1.33',
+                    ports: [22, 80],
+                    vulnerability: 'SSH弱密钥',
+                    requires: ['entropy_key'],
+                    data: 'Entropy的笔记',
+                    storyFlag: 'hackedEntropy',
+                    exposureOnHack: 10
+                }
+            };
+
+            const mailDatabase = [
+                { id: 1, from: 'Bit', subject: '欢迎来到论坛', preview: '新来的？看看~/tools里的工具...', body: '嘿，幽灵！\n\n欢迎来到Hacknet论坛。我是Bit，这里的老人了。\n\n看你是新人，给你点提示：\n1. 用 ls 看看你有哪些文件\n2. 去 ~/tools 运行工具\n3. 用 nmap 扫描目标\n4. 遇到不懂的问我\n\n别搞太大动静，Nexus的人也在盯着论坛。\n\n——Bit', unlocked: () => true },
+                { id: 2, from: 'CSEC', subject: '合作邀请', preview: '如果你能拿到黑镜证据，我们愿意提供庇护...', body: '幽灵，\n\n我们注意到你在调查Nexus。\n\nCSEC是一个网络安全组织。我们也在调查黑镜计划，但资源有限。\n\n如果你能拿到内部证据，我们可以提供：\n- 安全庇护\n- 工具支持\n- 身份隐藏\n\n联系Entropy，他知道网关漏洞。\n\n——CSEC', unlocked: () => gameState.storyFlags['csecNexusHint'] },
+                { id: 3, from: 'Entropy', subject: '漏洞信息', preview: 'CVE-2024-7734，端口8080...', body: '幽灵，\n\n听说你在找Nexus的入口。\n\nnexus-gateway有个未公开的漏洞，CVE-2024-7734，端口8080。\n\n但你需要访问凭证。CSEC那边应该有。\n\n小心点，Nexus的追踪系统很厉害。\n\n——Entropy', unlocked: () => gameState.storyFlags['entropyInfo'] },
+                { id: 4, from: 'TheGibson', subject: '老家伙的建议', preview: '网关的8080端口，试试默认口令...', body: '年轻人，\n\n我在这行混了30年。听我一句：\n\nnexus-gateway的8080端口，可能有默认口令 admin/admin。\n\n别笑，很多系统就这么蠢。\n\n但你得小心。Nexus不是吃素的。\n\n——TheGibson', unlocked: () => gameState.storyFlags['gibsonHint'] }
+            ];
+
+            function appendLine(text, className = '') {
+                const lineDiv = document.createElement('div');
+                lineDiv.className = 'line' + (className ? ' ' + className : '');
+                lineDiv.textContent = text;
+                outputEl.appendChild(lineDiv);
+                outputEl.scrollTop = outputEl.scrollHeight;
+            }
+
+            function sysMsg(text, type = 'info') { appendLine(`[*] ${text}`, type); }
+            function errMsg(text) { appendLine(`[!] ${text}`, 'err'); }
+            function okMsg(text) { appendLine(`[+] ${text}`, 'ok'); }
+            function warnMsg(text) { appendLine(`[!] ${text}`, 'warn'); }
+            function storyMsg(text) { appendLine(`[剧情] ${text}`, 'story'); }
+            function socialMsg(text) { appendLine(`[社交] ${text}`, 'social'); }
+            function hackMsg(text) { appendLine(`[入侵] ${text}`, 'hack'); }
+            function connectionMsg(text) { appendLine(`[连接] ${text}`, 'connection'); }
+
+            function increaseExposure(amount, reason) {
+                gameState.exposure = Math.min(gameState.maxExposure, gameState.exposure + amount);
+                updateExposureUI();
+                if (amount > 0) {
+                    warnMsg(`暴露度 +${amount}% (${reason})`);
+                }
+                if (gameState.exposure >= 80) {
+                    exposureWarning.classList.add('active');
+                    securityHint.textContent = '危险！Nexus安全团队正在追踪你。立即断开连接或使用代理！';
+                    securityHint.style.color = '#d47c7c';
+                } else if (gameState.exposure >= 50) {
+                    exposureWarning.classList.remove('active');
+                    securityHint.textContent = '警告：暴露度过高。建议暂停入侵操作。';
+                    securityHint.style.color = '#c9b87c';
+                } else {
+                    exposureWarning.classList.remove('active');
+                    securityHint.textContent = '代理已启用。注意：所有入侵操作都会增加暴露度。';
+                    securityHint.style.color = '';
+                }
+                if (gameState.exposure >= 100) {
+                    gameState.exposure = 100;
+                    updateExposureUI();
+                    appendLine('', '');
+                    appendLine('[!] 你被Nexus安全团队追踪到了！', 'alert');
+                    appendLine('[!] 连接被强制断开。游戏结束。', 'alert');
+                    appendLine('[!] 输入 "clear" 重新开始。', 'alert');
+                    inputEl.disabled = true;
+                    inputEl.placeholder = '连接已被Nexus切断';
+                    document.getElementById('proxyLed').className = 'led danger';
+                }
+            }
+
+            function decreaseExposure(amount, reason) {
+                gameState.exposure = Math.max(0, gameState.exposure - amount);
+                updateExposureUI();
+                if (amount > 0) {
+                    okMsg(`暴露度 -${amount}% (${reason})`);
+                }
+                if (gameState.exposure < 80) {
+                    exposureWarning.classList.remove('active');
+                }
+                if (gameState.exposure < 50) {
+                    securityHint.textContent = '代理已启用。注意：所有入侵操作都会增加暴露度。';
+                    securityHint.style.color = '';
+                }
+            }
+
+            function updateExposureUI() {
+                exposureFill.style.width = gameState.exposure + '%';
+                exposureStatus.textContent = `暴露: ${gameState.exposure}%`;
+                if (gameState.exposure >= 80) {
+                    exposureStatus.style.color = '#d47c7c';
+                } else if (gameState.exposure >= 50) {
+                    exposureStatus.style.color = '#c9b87c';
+                } else {
+                    exposureStatus.style.color = '';
+                }
+            }
+
+            function clearScreen() {
+                outputEl.innerHTML = '';
+                appendLine('┌──────────────────────────────────────────────────────────────┐', 'sys');
+                appendLine('│  HACKNET · 幽灵协议  ·  你是"幽灵"，一名自由黑客            │', 'sys');
+                appendLine('│  目标：揭露Nexus公司的"黑镜计划"                            │', 'sys');
+                appendLine('│  注意：入侵操作会增加暴露度，达到100%将被追踪               │', 'sys');
+                appendLine('└──────────────────────────────────────────────────────────────┘', 'sys');
+                appendLine('');
+            }
+
+            function updatePromptPath() {
+                if (currentPath === '~') {
+                    promptPathEl.textContent = '~';
+                } else {
+                    promptPathEl.textContent = currentPath;
+                }
+            }
+
+            function escapeHTML(str) {
+                return str.replace(/[&<>"]/g, function(m) {
+                    if (m === '&') return '&amp;';
+                    if (m === '<') return '&lt;';
+                    if (m === '>') return '&gt;';
+                    if (m === '"') return '&quot;';
+                    return m;
+                });
+            }
+
+            function updateTaskHint() {
+                if (gameState.storyFlags['gameComplete']) {
+                    taskHint.textContent = '任务完成！你揭露了黑镜计划。';
+                } else if (gameState.storyFlags['hackedDB']) {
+                    taskHint.textContent = '证据已到手。输入 upload evidence 完成最终任务。';
+                } else if (gameState.storyFlags['hackedGateway']) {
+                    taskHint.textContent = '网关已攻破。用 crack 破解数据库凭证。';
+                } else if (gameState.storyFlags['entropyInfo']) {
+                    taskHint.textContent = 'Entropy给了你漏洞信息。用 exploit nexus-gateway 入侵。';
+                } else if (gameState.storyFlags['bitNexusHint']) {
+                    taskHint.textContent = 'Bit建议你联系Entropy。用 chat Entropy 对话。';
+                } else {
+                    taskHint.textContent = '与Bit聊天，了解Hacknet论坛。用 chat Bit 开始。';
+                }
+            }
+
+            function updateMailList() {
+                const mailList = document.getElementById('mailList');
+                mailList.innerHTML = '';
+                const availableMails = mailDatabase.filter(m => m.unlocked());
+                if (availableMails.length === 0) {
+                    mailList.innerHTML = '<div style="color: #5a8282; font-size: 12px; padding: 12px;">收件箱是空的。</div>';
+                    return;
+                }
+                availableMails.forEach(mail => {
+                    const div = document.createElement('div');
+                    div.className = 'mail-item';
+                    div.innerHTML = `
+                        <div class="from">${mail.from}</div>
+                        <div class="subject">${mail.subject}</div>
+                        <div class="preview">${mail.preview}</div>
+                    `;
+                    div.onclick = () => showMailDetail(mail);
+                    mailList.appendChild(div);
+                });
+            }
+
+            function showMailDetail(mail) {
+                document.getElementById('mailList').style.display = 'none';
+                const detail = document.getElementById('mailDetail');
+                detail.classList.add('active');
+                document.getElementById('mailMeta').textContent = `${mail.from} · ${mail.subject}`;
+                document.getElementById('mailBody').textContent = mail.body;
+            }
+
+            function showMailList() {
+                document.getElementById('mailList').style.display = 'block';
+                document.getElementById('mailDetail').classList.remove('active');
+            }
+
+            function updateContactsWindow() {
+                const container = document.getElementById('contactsContent');
+                container.innerHTML = '';
+                Object.entries(gameState.contacts).forEach(([name, info]) => {
+                    const div = document.createElement('div');
+                    div.className = 'contact-item';
+                    div.innerHTML = `
+                        <div class="avatar">${name.charAt(0)}</div>
+                        <div class="info">
+                            <div class="name">${name}</div>
+                            <div class="status ${info.online ? 'online' : ''}">${info.online ? '在线' : '离线'} · 信任度 ${info.trust}</div>
+                        </div>
+                    `;
+                    div.onclick = () => {
+                        executeCommand(`chat ${name}`);
+                        document.querySelector('.contacts-window').style.display = 'none';
+                    };
+                    container.appendChild(div);
+                });
+            }
+
+            function updateTargetsWindow() {
+                const container = document.getElementById('targetsContent');
+                container.innerHTML = '';
+                Object.entries(targets).forEach(([name, t]) => {
+                    let status = 'unknown';
+                    let statusText = '未扫描';
+                    if (gameState.storyFlags['hacked' + name.replace(/-/g, '')]) {
+                        status = 'hacked';
+                        statusText = '已入侵';
+                    } else if (gameState.storyFlags['scanned_' + name]) {
+                        status = 'scanned';
+                        statusText = '已扫描';
+                    }
+                    const div = document.createElement('div');
+                    div.className = 'target-item';
+                    div.innerHTML = `
+                        <div>
+                            <div class="name">${name}</div>
+                            <div class="ip">${t.ip}</div>
+                        </div>
+                        <div class="status ${status}">${statusText}</div>
+                    `;
+                    container.appendChild(div);
+                });
+                const hint = document.createElement('div');
+                hint.className = 'hint-box';
+                hint.innerHTML = '<div class="title">提示</div><div style="font-size: 11px; color: #7a9e9e;">使用 nmap <target> 扫描，exploit <target> 入侵。</div>';
+                container.appendChild(hint);
+            }
+
+            function processChatInput(text) {
+                const contact = gameState.currentContact;
+                const lower = text.toLowerCase();
+
+                appendLine(`[你] ${text}`, 'social');
+
+                if (contact === 'Bit') {
+                    if (lower.includes('入门') || lower.includes('新手') || lower.includes('教程') || lower.includes('怎么')) {
+                        setTimeout(() => {
+                            appendLine(`[Bit] 嘿，新来的？想学黑客技术？先从基础开始吧。`, 'social');
+                            appendLine(`[Bit] 试试 "help" 看看指令。然后 "ls" 看看你有什么文件。`, 'social');
+                            appendLine(`[Bit] 对了，你有工具吗？在 ~/tools 目录里。没有的话我发你一份。`, 'social');
+                            gameState.storyFlags['bitIntro'] = true;
+                        }, 200);
+                    } else if (lower.includes('工具') || lower.includes('tool')) {
+                        setTimeout(() => {
+                            appendLine(`[Bit] 工具在 ~/tools 里。port_scanner 扫端口，password_cracker 爆破密码。`, 'social');
+                            appendLine(`[Bit] 不过别乱用，先找个靶机练练手。`, 'social');
+                        }, 200);
+                    } else if (lower.includes('nexus') || lower.includes('任务') || lower.includes('黑镜')) {
+                        setTimeout(() => {
+                            appendLine(`[Bit] Nexus？那帮人可不是好惹的。`, 'social');
+                            appendLine(`[Bit] 不过……我听说有个叫 Entropy 的家伙，前Nexus员工，现在在论坛上混。`, 'social');
+                            appendLine(`[Bit] 他可能知道点什么。你可以找他聊聊。`, 'social');
+                            gameState.storyFlags['bitNexusHint'] = true;
+                            updateTaskHint();
+                        }, 200);
+                    } else if (lower.includes('ssh') || lower.includes('连接')) {
+                        setTimeout(() => {
+                            appendLine(`[Bit] ssh 用法：ssh user@host。如果提示密码，试试常见弱口令。`, 'social');
+                            appendLine(`[Bit] 比如 admin/admin、root/toor。别笑，很多系统就这么蠢。`, 'social');
+                        }, 200);
+                    } else {
+                        setTimeout(() => {
+                            appendLine(`[Bit] 嗯……你说的我不太确定。试试问"新手"、"工具"或者"nexus"。`, 'social');
+                        }, 200);
+                    }
+                } else if (contact === 'CSEC') {
+                    if (lower.includes('工具') || lower.includes('下载') || lower.includes('软件')) {
+                        setTimeout(() => {
+                            appendLine(`[CSEC] 我们提供一些开源工具。不过得先验证你的身份。`, 'social');
+                            appendLine(`[CSEC] 你叫什么？`, 'social');
+                        }, 200);
+                    } else if (lower.includes('幽灵') || lower.includes('ghost') || lower.includes('名字')) {
+                        setTimeout(() => {
+                            appendLine(`[CSEC] 幽灵？没听过。不过既然Bit介绍你来，应该靠谱。`, 'social');
+                            appendLine(`[CSEC] 给你个见面礼：Nexus有个员工叫 Entropy，他最近在论坛抱怨公司。去挖挖看。`, 'social');
+                            appendLine(`[CSEC] 另外，这个SSH密钥你拿着，也许能用上。`, 'social');
+                            if (!gameState.inventory.includes('entropy_key')) {
+                                gameState.inventory.push('entropy_key');
+                                okMsg('获得物品: entropy_key');
+                            }
+                            gameState.storyFlags['csecNexusHint'] = true;
+                        }, 200);
+                    } else if (lower.includes('nexus') || lower.includes('黑镜')) {
+                        setTimeout(() => {
+                            appendLine(`[CSEC] 黑镜计划……我们也在调查。但我们的资源有限。`, 'social');
+                            appendLine(`[CSEC] 如果你能拿到内部数据，我们愿意交换情报。`, 'social');
+                            gameState.storyFlags['csecNexusHint'] = true;
+                        }, 200);
+                    } else {
+                        setTimeout(() => {
+                            appendLine(`[CSEC] 说重点。我们不是来聊天的。`, 'social');
+                        }, 200);
+                    }
+                } else if (contact === 'Entropy') {
+                    if (lower.includes('nexus') || lower.includes('黑镜') || lower.includes('公司')) {
+                        setTimeout(() => {
+                            appendLine(`[Entropy] 你也是来问黑镜的？呵呵，我被他们开除了，就因为我发现了这个项目。`, 'social');
+                            appendLine(`[Entropy] 他们用AI监控所有人。连自己员工都不放过。`, 'social');
+                            appendLine(`[Entropy] 我有他们网关的漏洞信息。但你需要访问凭证。`, 'social');
+                            appendLine(`[Entropy] 去问 CSEC 要密钥。或者……自己想办法。`, 'social');
+                            gameState.storyFlags['entropyInfo'] = true;
+                            updateTaskHint();
+                        }, 200);
+                    } else if (lower.includes('漏洞') || lower.includes('vulnerability')) {
+                        setTimeout(() => {
+                            appendLine(`[Entropy] nexus-gateway 有个未公开的漏洞，CVE-2024-7734。`, 'social');
+                            appendLine(`[Entropy] 用 port_scanner 扫一下你就知道了。端口8080有惊喜。`, 'social');
+                            gameState.storyFlags['hasVulnInfo'] = true;
+                        }, 200);
+                    } else if (lower.includes('凭证') || lower.includes('密码') || lower.includes('密钥')) {
+                        setTimeout(() => {
+                            appendLine(`[Entropy] 凭证？找CSEC。或者试试默认密码 admin:admin。`, 'social');
+                            appendLine(`[Entropy] 不过我觉得他们没那么蠢。`, 'social');
+                        }, 200);
+                    } else {
+                        setTimeout(() => {
+                            appendLine(`[Entropy] 我没什么好说的。问点具体的。`, 'social');
+                        }, 200);
+                    }
+                } else if (contact === 'TheGibson') {
+                    if (lower.includes('旧') || lower.includes('老') || lower.includes('历史')) {
+                        setTimeout(() => {
+                            appendLine(`[TheGibson] 啊，老家伙来了。我在这行混了30年。`, 'social');
+                            appendLine(`[TheGibson] 现在的年轻人只知道爆破密码。我们那时候靠的是脑子。`, 'social');
+                            appendLine(`[TheGibson] 想知道什么？`, 'social');
+                        }, 200);
+                    } else if (lower.includes('nexus') || lower.includes('黑镜')) {
+                        setTimeout(() => {
+                            appendLine(`[TheGibson] Nexus？他们不是第一个搞监控的。`, 'social');
+                            appendLine(`[TheGibson] 但我听说他们的网关有个老后门，admin/admin 就能进。`, 'social');
+                            appendLine(`[TheGibson] 不信你试试。不过别搞破坏。`, 'social');
+                            gameState.storyFlags['gibsonHint'] = true;
+                        }, 200);
+                    } else if (lower.includes('后门') || lower.includes('backdoor')) {
+                        setTimeout(() => {
+                            appendLine(`[TheGibson] 很多系统都有后门。问题是，你得知道在哪找。`, 'social');
+                            appendLine(`[TheGibson] nexus-gateway 的8080端口，试试默认口令。`, 'social');
+                        }, 200);
+                    } else {
+                        setTimeout(() => {
+                            appendLine(`[TheGibson] 年轻人，多学习。少废话。`, 'social');
+                        }, 200);
+                    }
+                }
+
+                outputEl.scrollTop = outputEl.scrollHeight;
+                updateMailList();
+                updateContactsWindow();
+            }
+
+            function executeCommand(rawCmd) {
+                const cmdLine = rawCmd.trim();
+                if (cmdLine === '') return;
+
+                if (inputEl.disabled) {
+                    return;
+                }
+
+                if (gameState.chatMode) {
+                    if (cmdLine.toLowerCase() === '/exit') {
+                        gameState.chatMode = false;
+                        gameState.currentContact = null;
+                        appendLine(`[系统] 退出聊天模式。`, 'sys');
+                        return;
+                    }
+                    processChatInput(cmdLine);
+                    return;
+                }
+
+                history.push(cmdLine);
+                historyIndex = history.length;
+
+                const echoLine = document.createElement('div');
+                echoLine.className = 'line';
+                echoLine.innerHTML = `<span class="prompt">${currentPath} $</span> ${escapeHTML(cmdLine)}`;
+                outputEl.appendChild(echoLine);
+
+                const parts = cmdLine.split(/\s+/);
+                const command = parts[0].toLowerCase();
+                const args = parts.slice(1);
+
+                switch (command) {
+                    case 'help':
+                        appendLine('可用指令:', 'sys');
+                        appendLine('  help              显示本帮助', '');
+                        appendLine('  ls                列出当前目录', '');
+                        appendLine('  cd <dir>          切换目录', '');
+                        appendLine('  pwd               显示当前路径', '');
+                        appendLine('  whoami            显示当前用户', '');
+                        appendLine('  clear             清屏', '');
+                        appendLine('  date              显示系统时间', '');
+                        appendLine('  echo <text>       回显文本', '');
+                        appendLine('  ifconfig          查看网络接口', '');
+                        appendLine('  netstat           网络连接', '');
+                        appendLine('  ps                进程状态', '');
+                        appendLine('  sudo <cmd>        模拟提权', '');
+                        appendLine('  exit              断开会话', '');
+                        appendLine('');
+                        appendLine('--- 黑客工具 ---', 'sys');
+                        appendLine('  nmap <host>       端口扫描', '');
+                        appendLine('  ssh <user>@<host> SSH连接', '');
+                        appendLine('  scan <target>     扫描目标', '');
+                        appendLine('  crack <target>    密码爆破', '');
+                        appendLine('  exploit <target>  漏洞利用', '');
+                        appendLine('  connect <target>  连接到已入侵的目标', '');
+                        appendLine('  disconnect        断开当前连接', '');
+                        appendLine('  download <file>   从远程下载文件', '');
+                        appendLine('  upload <file>     上传文件到远程', '');
+                        appendLine('  proxy             切换代理状态 (降低暴露度)', '');
+                        appendLine('');
+                        appendLine('--- 游戏指令 ---', 'sys');
+                        appendLine('  story / 剧情      查看当前任务目标', '');
+                        appendLine('  contacts / 联系人 查看已知联系人', '');
+                        appendLine('  chat <名字>       与联系人聊天', '');
+                        appendLine('  mail / 邮件       查看收件箱', '');
+                        appendLine('  inventory / 背包  查看持有物品', '');
+                        appendLine('  read <文件>       阅读文件内容', '');
+                        appendLine('  run <工具>        运行工具', '');
+                        appendLine('  targets / 目标    查看已知目标', '');
+                        break;
+
+                    case 'ls':
+                        {
+                            if (gameState.activeConnection && gameState.connectionTarget) {
+                                const remoteFiles = getRemoteFiles(gameState.connectionTarget);
+                                if (remoteFiles) {
+                                    appendLine(`  ${remoteFiles.join('   ')}`, '');
+                                    break;
+                                }
+                            }
+                            const files = gameState.files[currentDir] || gameState.files['/home/ghost'];
+                            appendLine(`  ${files.join('   ')}`, '');
+                        }
+                        break;
+
+                    case 'cd':
+                        if (args.length === 0) {
+                            currentPath = '~';
+                            currentDir = '/home/ghost';
+                        } else {
+                            const target = args[0];
+                            if (target === '..') {
+                                if (currentDir.includes('/')) {
+                                    currentDir = currentDir.substring(0, currentDir.lastIndexOf('/')) || '/';
+                                    currentPath = currentDir === '/home/ghost' ? '~' : currentDir;
+                                } else {
+                                    currentDir = '/';
+                                    currentPath = '/';
+                                }
+                            } else if (target === '~') {
+                                currentPath = '~';
+                                currentDir = '/home/ghost';
+                            } else if (target === '/') {
+                                currentPath = '/';
+                                currentDir = '/';
+                            } else if (target.startsWith('/')) {
+                                if (gameState.files[target]) {
+                                    currentDir = target;
+                                    currentPath = target;
+                                } else {
+                                    errMsg(`cd: ${target}: 没有那个文件或目录`);
+                                }
+                            } else {
+                                const newDir = currentDir === '/' ? `/${target}` : `${currentDir}/${target}`;
+                                if (gameState.files[newDir]) {
+                                    currentDir = newDir;
+                                    currentPath = newDir;
+                                } else {
+                                    errMsg(`cd: ${target}: 没有那个文件或目录`);
+                                }
+                            }
+                        }
+                        updatePromptPath();
+                        break;
+
+                    case 'pwd':
+                        appendLine(currentDir, '');
+                        break;
+
+                    case 'whoami':
+                        appendLine(gameState.activeConnection ? 'root' : 'ghost', '');
+                        break;
+
+                    case 'date':
+                        appendLine(new Date().toString(), '');
+                        break;
+
+                    case 'echo':
+                        appendLine(args.join(' '), '');
+                        break;
+
+                    case 'clear':
+                        clearScreen();
+                        gameState.exposure = 0;
+                        updateExposureUI();
+                        inputEl.disabled = false;
+                        inputEl.placeholder = '输入指令 (help 查看)';
+                        document.getElementById('proxyLed').className = 'led';
+                        exposureWarning.classList.remove('active');
+                        securityHint.textContent = '代理已启用。注意：所有入侵操作都会增加暴露度。';
+                        securityHint.style.color = '';
+                        updateTaskHint();
+                        break;
+
+                    case 'exit':
+                        appendLine('[*] 终止会话 ... 连接关闭。', 'sys');
+                        inputEl.disabled = true;
+                        inputEl.placeholder = '会话已断开';
+                        break;
+
+                    case 'ifconfig':
+                        appendLine('eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500', '');
+                        appendLine('        inet 10.77.0.13  netmask 255.255.255.0  broadcast 10.77.0.255', '');
+                        appendLine('lo:   flags=73<UP,LOOPBACK,RUNNING>  mtu 65536', '');
+                        appendLine('        inet 127.0.0.1  netmask 255.0.0.0', '');
+                        break;
+
+                    case 'netstat':
+                        appendLine('Active Internet connections (only servers)', '');
+                        appendLine('Proto Recv-Q Send-Q Local Address           Foreign Address         State', '');
+                        appendLine('tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN', '');
+                        if (gameState.activeConnection) {
+                            appendLine(`tcp        0      0 10.77.0.13:443          ${targets[gameState.connectionTarget].ip}:80     ESTABLISHED`, '');
+                        }
+                        break;
+
+                    case 'ps':
+                        appendLine('  PID TTY          TIME CMD', '');
+                        appendLine('  781 pts/0    00:00:00 bash', '');
+                        appendLine('  892 pts/0    00:00:00 ps', '');
+                        if (gameState.activeConnection) {
+                            appendLine('  1024 ?        00:00:12 sshd: root@pts/1', '');
+                        }
+                        break;
+
+                    case 'sudo':
+                        if (args.length === 0) {
+                            errMsg('usage: sudo <command>');
+                        } else if (args[0] === 'su') {
+                            okMsg('已获取root权限。');
+                            if (!gameState.inventory.includes('root权限')) {
+                                gameState.inventory.push('root权限');
+                            }
+                            increaseExposure(5, '提权操作');
+                        } else {
+                            executeCommand(args.join(' '));
+                        }
+                        break;
+
+                    case 'nmap':
+                        if (args.length === 0) {
+                            errMsg('nmap: 需要目标地址');
+                        } else {
+                            const target = args[0];
+                            if (targets[target]) {
+                                appendLine(`Starting Nmap 7.92 ( https://nmap.org ) at ${new Date().toISOString().slice(0,10)}`, 'sys');
+                                setTimeout(() => {
+                                    appendLine(`Nmap scan report for ${target} (${targets[target].ip})`, '');
+                                    appendLine('Host is up (0.0021s latency).', '');
+                                    appendLine('PORT     STATE SERVICE');
+                                    targets[target].ports.forEach(port => {
+                                        appendLine(`${port}/tcp   open  ${getServiceName(port)}`, '');
+                                    });
+                                    appendLine('');
+                                    appendLine('Nmap done: 1 IP address (1 host up) scanned in 2.13 seconds', 'sys');
+                                    gameState.storyFlags['scanned_' + target] = true;
+                                    if (target === 'nexus-gateway') {
+                                        hackMsg('发现漏洞: CVE-2024-7734 (端口 8080)');
+                                    }
+                                    increaseExposure(8, '端口扫描');
+                                    updateTargetsWindow();
+                                    outputEl.scrollTop = outputEl.scrollHeight;
+                                }, 150);
+                            } else {
+                                errMsg(`nmap: 无法解析目标 ${target}`);
+                            }
+                        }
+                        break;
+
+                    case 'ssh':
+                        if (args.length === 0 || !args[0].includes('@')) {
+                            errMsg('usage: ssh user@host');
+                        } else {
+                            const [user, host] = args[0].split('@');
+                            if (targets[host]) {
+                                connectionMsg(`正在连接到 ${host} (${targets[host].ip})...`);
+                                increaseExposure(5, 'SSH连接尝试');
+                                setTimeout(() => {
+                                    appendLine(`The authenticity of host '${host}' can't be established.`, 'sys');
+                                    appendLine('ECDSA key fingerprint is SHA256:5G3aZ...', 'sys');
+                                    appendLine('Are you sure you want to continue connecting (yes/no)? ', '');
+                                    setTimeout(() => {
+                                        if (gameState.inventory.includes('entropy_key') && host === 'entropy-pc') {
+                                            okMsg('使用 entropy_key 进行认证...');
+                                            setTimeout(() => {
+                                                connectionMsg(`已连接到 ${host}`);
+                                                gameState.activeConnection = host;
+                                                gameState.connectionTarget = host;
+                                                appendLine(`[远程] ${host}$`, 'connection');
+                                                gameState.storyFlags['hackedEntropy'] = true;
+                                                increaseExposure(5, '使用密钥登录');
+                                            }, 300);
+                                        } else {
+                                            appendLine('Warning: Permanently added \'' + host + '\' (ECDSA) to the list of known hosts.', 'sys');
+                                            appendLine(`${user}@${host}'s password: `, '');
+                                            setTimeout(() => {
+                                                errMsg('Permission denied (publickey,password).');
+                                            }, 200);
+                                        }
+                                    }, 150);
+                                }, 150);
+                            } else {
+                                errMsg(`ssh: Could not resolve hostname ${host}`);
+                            }
+                        }
+                        break;
+
+                    case 'scan':
+                        if (args.length === 0) {
+                            errMsg('用法: scan <目标>');
+                        } else if (gameState.activeConnection) {
+                            appendLine(`[扫描] 在远程主机上执行扫描...`, 'sys');
+                            increaseExposure(3, '远程扫描');
+                            setTimeout(() => {
+                                appendLine(`发现服务: SSH (22), HTTP (80), MySQL (3306)`, '');
+                            }, 200);
+                        } else {
+                            errMsg('需要先连接到目标主机才能远程扫描。');
+                        }
+                        break;
+
+                    case 'crack':
+                        if (args.length === 0) {
+                            errMsg('用法: crack <目标>');
+                        } else if (gameState.activeConnection) {
+                            appendLine(`[爆破] 正在尝试密码字典...`, 'sys');
+                            increaseExposure(12, '密码爆破');
+                            setTimeout(() => {
+                                const passwords = ['admin', 'password', '123456', 'root', 'toor', 'letmein'];
+                                const found = passwords[Math.floor(Math.random() * passwords.length)];
+                                okMsg(`密码破解成功: ${found}`);
+                                if (!gameState.inventory.includes('nexus_db_creds')) {
+                                    gameState.inventory.push('nexus_db_creds');
+                                    okMsg('获得物品: nexus_db_creds');
+                                }
+                            }, 400);
+                        } else {
+                            errMsg('需要先连接到目标主机。');
+                        }
+                        break;
+
+                    case 'exploit':
+                        if (args.length === 0) {
+                            errMsg('用法: exploit <目标>');
+                        } else {
+                            const target = args[0];
+                            if (targets[target]) {
+                                const t = targets[target];
+                                hackMsg(`正在利用 ${t.vulnerability} 攻击 ${target}...`);
+                                increaseExposure(5, '漏洞利用尝试');
+                                setTimeout(() => {
+                                    if (target === 'nexus-gateway') {
+                                        if (gameState.inventory.includes('entropy_key') || gameState.inventory.includes('root权限')) {
+                                            okMsg('漏洞利用成功！获得访问权限。');
+                                            gameState.storyFlags['hackedGateway'] = true;
+                                            connectionMsg(`已连接到 ${target}`);
+                                            gameState.activeConnection = target;
+                                            gameState.connectionTarget = target;
+                                            if (!gameState.inventory.includes('nexus_access_key')) {
+                                                gameState.inventory.push('nexus_access_key');
+                                                okMsg('获得物品: nexus_access_key');
+                                            }
+                                            increaseExposure(t.exposureOnHack, '成功入侵网关');
+                                            storyMsg('你在网关中发现了"黑镜计划"的数据库路径。');
+                                            updateTaskHint();
+                                            updateTargetsWindow();
+                                        } else {
+                                            errMsg('利用失败：缺少必要的访问凭证。');
+                                        }
+                                    } else if (target === 'nexus-db') {
+                                        if (gameState.inventory.includes('nexus_db_creds')) {
+                                            okMsg('数据库访问成功！');
+                                            gameState.storyFlags['hackedDB'] = true;
+                                            increaseExposure(t.exposureOnHack, '成功入侵数据库');
+                                            storyMsg('你下载了用户监控记录，这是揭露黑镜计划的关键证据。');
+                                            updateTaskHint();
+                                            updateTargetsWindow();
+                                        } else {
+                                            errMsg('需要数据库凭证才能访问。');
+                                        }
+                                    } else {
+                                        okMsg('利用成功！');
+                                        gameState.activeConnection = target;
+                                        gameState.connectionTarget = target;
+                                        increaseExposure(t.exposureOnHack, '成功入侵');
+                                    }
+                                }, 400);
+                            } else {
+                                errMsg(`exploit: 未知目标 ${target}`);
+                            }
+                        }
+                        break;
+
+                    case 'connect':
+                        if (args.length === 0) {
+                            errMsg('用法: connect <目标>');
+                        } else if (targets[args[0]] && gameState.storyFlags['hacked' + args[0].replace(/-/g, '')]) {
+                            connectionMsg(`已连接到 ${args[0]}`);
+                            gameState.activeConnection = args[0];
+                            gameState.connectionTarget = args[0];
+                        } else {
+                            errMsg('目标未入侵或不存在。');
+                        }
+                        break;
+
+                    case 'disconnect':
+                        if (gameState.activeConnection) {
+                            connectionMsg(`断开与 ${gameState.activeConnection} 的连接。`);
+                            gameState.activeConnection = null;
+                            gameState.connectionTarget = null;
+                        } else {
+                            errMsg('当前没有活动连接。');
+                        }
+                        break;
+
+                    case 'download':
+                        if (args.length === 0) {
+                            errMsg('用法: download <文件>');
+                        } else if (gameState.activeConnection) {
+                            okMsg(`已下载文件: ${args[0]}`);
+                        } else {
+                            errMsg('需要先连接到远程主机。');
+                        }
+                        break;
+
+                    case 'upload':
+                        if (args.length === 0) {
+                            errMsg('用法: upload <文件/证据>');
+                        } else if (args[0] === 'evidence' && gameState.storyFlags['hackedDB']) {
+                            appendLine('[上传] 正在将证据上传至公共服务器...', 'sys');
+                            increaseExposure(15, '上传证据');
+                            setTimeout(() => {
+                                appendLine('[上传] 50%...', '');
+                                setTimeout(() => {
+                                    appendLine('[上传] 100%', 'ok');
+                                    appendLine('', '');
+                                    storyMsg('证据已上传。媒体开始报道Nexus的黑镜计划。');
+                                    storyMsg('Nexus股价暴跌，CEO辞职，项目被终止。');
+                                    storyMsg('你收到了论坛的感谢信。');
+                                    storyMsg('任务完成！');
+                                    appendLine('', '');
+                                    appendLine('*** 恭喜通关 ***', 'ok');
+                                    appendLine('隐藏文档已解锁：read /opt/ghost_protocol/README.md', 'info');
+                                    gameState.storyFlags['gameComplete'] = true;
+                                    updateTaskHint();
+                                    updateMailList();
+                                }, 400);
+                            }, 400);
+                        } else if (gameState.activeConnection) {
+                            okMsg(`已上传文件: ${args[0]}`);
+                        } else {
+                            errMsg('需要先连接到远程主机。');
+                        }
+                        break;
+
+                    case 'proxy':
+                        appendLine('[代理] 当前代理: 45.33.12.7 (活跃)', 'sys');
+                        appendLine('[代理] 输入 "proxy off" 关闭代理，降低暴露度但影响速度。', 'info');
+                        if (args[0] === 'off') {
+                            decreaseExposure(20, '关闭代理');
+                            appendLine('[代理] 代理已关闭。暴露度降低20%，但连接速度变慢。', 'warn');
+                            document.getElementById('proxyLed').className = 'led warn';
+                        } else if (args[0] === 'on') {
+                            appendLine('[代理] 代理已重新启用。', 'ok');
+                            document.getElementById('proxyLed').className = 'led';
+                        }
+                        break;
+
+                    case 'story':
+                    case '剧情':
+                        if (gameState.storyFlags['gameComplete']) {
+                            storyMsg('你已揭露黑镜计划。任务完成。');
+                        } else if (gameState.storyFlags['hackedDB']) {
+                            storyMsg('你已获取所有关键证据！');
+                            storyMsg('输入 "upload evidence" 完成最终任务。');
+                        } else if (gameState.storyFlags['hackedGateway']) {
+                            storyMsg('网关已被攻破。现在需要找到数据库服务器。');
+                            storyMsg('数据库IP: 10.77.0.2，使用 crack 破解凭证。');
+                        } else if (gameState.storyFlags['entropyInfo']) {
+                            storyMsg('Entropy告诉了你网关漏洞。');
+                            storyMsg('目标: nexus-gateway (10.77.0.1)，端口8080');
+                            storyMsg('使用 exploit nexus-gateway 尝试入侵。');
+                        } else if (gameState.storyFlags['bitNexusHint']) {
+                            storyMsg('Bit建议你联系Entropy。');
+                            storyMsg('使用 chat Entropy 与他对话。');
+                        } else {
+                            storyMsg('你刚进入Hacknet论坛。');
+                            storyMsg('与 Bit 聊聊，了解入门知识。');
+                            storyMsg('使用 chat Bit 开始对话。');
+                        }
+                        break;
+
+                    case 'contacts':
+                    case '联系人':
+                        appendLine('论坛联系人:', 'sys');
+                        for (const [name, info] of Object.entries(gameState.contacts)) {
+                            const status = info.online ? '在线' : '离线';
+                            appendLine(`  ${name}  [${status}]  信任度: ${info.trust}  ${info.bio}`, 'info');
+                        }
+                        break;
+
+                    case 'chat':
+                        if (args.length === 0) {
+                            errMsg('用法: chat <联系人名字>');
+                        } else {
+                            const contactName = args[0];
+                            if (gameState.contacts[contactName]) {
+                                gameState.chatMode = true;
+                                gameState.currentContact = contactName;
+                                appendLine(`[系统] 正在连接 ${contactName}...`, 'sys');
+                                setTimeout(() => {
+                                    appendLine(`[${contactName}] 嗨，幽灵。`, 'social');
+                                    appendLine(`[系统] 进入聊天模式。输入 /exit 退出。`, 'sys');
+                                }, 300);
+                            } else {
+                                errMsg(`未知联系人: ${contactName}`);
+                            }
+                        }
+                        break;
+
+                    case 'mail':
+                    case '邮件':
+                        document.querySelector('.mail-window').style.display = 'flex';
+                        document.querySelector('.mail-window').style.zIndex = 25;
+                        updateMailList();
+                        showMailList();
+                        break;
+
+                    case 'inventory':
+                    case '背包':
+                        if (gameState.inventory.length === 0) {
+                            appendLine('背包是空的。', '');
+                        } else {
+                            appendLine('持有物品:', 'sys');
+                            gameState.inventory.forEach(item => appendLine(`  - ${item}`, ''));
+                        }
+                        break;
+
+                    case 'targets':
+                    case '目标':
+                        document.querySelector('.targets-window').style.display = 'flex';
+                        document.querySelector('.targets-window').style.zIndex = 25;
+                        updateTargetsWindow();
+                        break;
+
+                    case 'read':
+                        if (args.length === 0) {
+                            errMsg('用法: read <文件>');
+                        } else {
+                            const file = args[0];
+                            if (file === 'readme.txt' || file === '~/readme.txt') {
+                                appendLine('幽灵协议 · 新手指南', 'sys');
+                                appendLine('========================', '');
+                                appendLine('1. 使用 ls 查看文件', '');
+                                appendLine('2. 使用 cd 进入目录', '');
+                                appendLine('3. 使用 run 运行工具', '');
+                                appendLine('4. 使用 nmap 扫描目标', '');
+                                appendLine('5. 使用 ssh 连接远程主机', '');
+                                appendLine('6. 使用 exploit 利用漏洞', '');
+                                appendLine('7. 使用 chat 与论坛成员交流', '');
+                                appendLine('');
+                                appendLine('注意：入侵会增加暴露度。达到100%会被追踪。', 'warn');
+                                appendLine('使用 proxy off 可以降低暴露度。', 'info');
+                            } else if (file === 'notes' || file === '~/notes') {
+                                appendLine('个人笔记:', 'sys');
+                                appendLine('  - 论坛成员: Bit (友好), CSEC (组织), Entropy (前Nexus), TheGibson (老手)', '');
+                                appendLine('  - nexus-gateway: 10.77.0.1, 端口 22/80/443/8080', '');
+                                appendLine('  - 听说8080端口有漏洞', '');
+                                appendLine('  - 暴露度太高时用 proxy off 降低', '');
+                            } else if (file === '/opt/ghost_protocol/README.md') {
+                                if (gameState.storyFlags['hackedDB']) {
+                                    appendLine('═══════════════════════════════════════════════════════════════', 'ok');
+                                    appendLine('  幽灵协议 · 通关文档（Hacknet风格）', 'ok');
+                                    appendLine('═══════════════════════════════════════════════════════════════', 'ok');
+                                    appendLine('', '');
+                                    appendLine('恭喜你完成幽灵协议！以下是Hacknet风格游戏涉及的技术概念：', '');
+                                    appendLine('', '');
+                                    appendLine('1. Nmap扫描 (nmap)', 'sys');
+                                    appendLine('   Hacknet中常用 "probe" 命令扫描节点。', '');
+                                    appendLine('   真实工具: nmap -sV -p- <目标>', '');
+                                    appendLine('', '');
+                                    appendLine('2. SSH连接 (ssh)', 'sys');
+                                    appendLine('   Hacknet中通过端口入侵后连接。', '');
+                                    appendLine('   真实工具: ssh -i keyfile user@host', '');
+                                    appendLine('', '');
+                                    appendLine('3. 漏洞利用 (exploit)', 'sys');
+                                    appendLine('   Hacknet中有各种exploit程序。', '');
+                                    appendLine('   真实概念: CVE漏洞、缓冲区溢出、注入攻击', '');
+                                    appendLine('', '');
+                                    appendLine('4. 密码破解 (crack)', 'sys');
+                                    appendLine('   Hacknet中破解密码需要时间和CPU。', '');
+                                    appendLine('   真实工具: hashcat, john the ripper', '');
+                                    appendLine('', '');
+                                    appendLine('5. 远程文件操作', 'sys');
+                                    appendLine('   download / upload 是黑客基本操作。', '');
+                                    appendLine('   真实工具: scp, rsync, wget', '');
+                                    appendLine('', '');
+                                    appendLine('6. 暴露度机制', 'sys');
+                                    appendLine('   本游戏模拟了Nexus的追踪系统。', '');
+                                    appendLine('   真实黑客需要控制入侵痕迹，避免被发现。', '');
+                                    appendLine('   防御: 使用代理、VPN、日志清理。', '');
+                                    appendLine('', '');
+                                    appendLine('═══════════════════════════════════════════════════════════════', 'ok');
+                                    appendLine('  文档结束 · 感谢游玩', 'ok');
+                                    appendLine('═══════════════════════════════════════════════════════════════', 'ok');
+                                } else {
+                                    errMsg('文件已加密。完成游戏后可解锁。');
+                                }
+                            } else {
+                                errMsg(`无法读取文件: ${file}`);
+                            }
+                        }
+                        break;
+
+                    case 'decrypt':
+                        if (args.length === 0) {
+                            errMsg('用法: decrypt <文件>');
+                        } else {
+                            okMsg('解密成功。');
+                            if (!gameState.inventory.includes('nexus_db_creds')) {
+                                gameState.inventory.push('nexus_db_creds');
+                                okMsg('获得物品: nexus_db_creds');
+                            }
+                            increaseExposure(3, '解密操作');
+                        }
+                        break;
+
+                    default:
+                        errMsg(`${command}: 未找到命令`);
+                        break;
+                }
+
+                outputEl.scrollTop = outputEl.scrollHeight;
+                updateMailList();
+                updateContactsWindow();
+                updateTargetsWindow();
+                updateTaskHint();
+            }
+
+            function getServiceName(port) {
+                const services = {
+                    22: 'ssh',
+                    80: 'http',
+                    443: 'https',
+                    8080: 'http-proxy',
+                    3306: 'mysql',
+                    5432: 'postgresql'
+                };
+                return services[port] || 'unknown';
+            }
+
+            function getRemoteFiles(target) {
+                if (target === 'nexus-gateway') {
+                    return ['config', 'logs', 'auth', 'blacknet.db', 'README.md'];
+                } else if (target === 'nexus-db') {
+                    return ['users.db', 'monitor.db', 'blackmirror.db', 'README.md'];
+                } else if (target === 'entropy-pc') {
+                    return ['notes.txt', 'exploit.c', 'passwords.txt'];
+                }
+                return null;
+            }
+
+            function handleKeyDown(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const cmd = inputEl.value;
+                    if (cmd.trim() === '') {
+                        const emptyLine = document.createElement('div');
+                        emptyLine.className = 'line';
+                        emptyLine.innerHTML = `<span class="prompt">${currentPath} $</span>`;
+                        outputEl.appendChild(emptyLine);
+                        outputEl.scrollTop = outputEl.scrollHeight;
+                    } else {
+                        executeCommand(cmd);
+                    }
+                    inputEl.value = '';
+                    historyIndex = history.length;
+                    return;
+                }
+
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    if (history.length > 0 && historyIndex > 0) {
+                        historyIndex--;
+                        inputEl.value = history[historyIndex] || '';
+                    }
+                    return;
+                }
+
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (history.length > 0) {
+                        if (historyIndex < history.length - 1) {
+                            historyIndex++;
+                            inputEl.value = history[historyIndex] || '';
+                        } else {
+                            historyIndex = history.length;
+                            inputEl.value = '';
+                        }
+                    }
+                    return;
+                }
+
+                if (e.ctrlKey && e.key === 'l') {
+                    e.preventDefault();
+                    clearScreen();
+                    return;
+                }
+            }
+
+            function updateClock() {
+                const now = new Date();
+                const h = String(now.getHours()).padStart(2, '0');
+                const m = String(now.getMinutes()).padStart(2, '0');
+                const s = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('clock').textContent = `${h}:${m}:${s}`;
+            }
+
+            function initTerminal() {
+                clearScreen();
+                appendLine('[*] 安全隧道已建立 · 代理: 45.33.12.7', 'sys');
+                appendLine('[*] 输入 "help" 查看可用命令', 'info');
+                appendLine('[*] 输入 "story" 查看当前任务', 'info');
+                appendLine('');
+                appendLine('你登录了Hacknet论坛。一个叫Bit的用户给你发了条消息。', 'story');
+                appendLine('Nexus公司的"黑镜计划"需要被揭露。但你需要先证明自己。', 'story');
+                appendLine('');
+                appendLine('[!] 注意：入侵操作会增加暴露度。达到100%将被Nexus追踪。', 'warn');
+                appendLine('[!] 使用 proxy off 可以降低暴露度。', 'info');
+                appendLine('');
+
+                updatePromptPath();
+                updateTaskHint();
+                updateMailList();
+                updateContactsWindow();
+                updateTargetsWindow();
+                updateExposureUI();
+                inputEl.focus();
+                inputEl.addEventListener('keydown', handleKeyDown);
+
+                setInterval(updateClock, 1000);
+                updateClock();
+
+                document.querySelector('.terminal-window').addEventListener('click', (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        inputEl.focus();
+                    }
+                    document.querySelector('.terminal-window').style.zIndex = 30;
+                });
+
+                document.querySelector('.desktop-window').addEventListener('click', () => {
+                    document.querySelector('.desktop-window').style.zIndex = 28;
+                });
+
+                document.querySelector('.mail-window').addEventListener('click', () => {
+                    document.querySelector('.mail-window').style.zIndex = 25;
+                });
+
+                document.querySelector('.contacts-window').addEventListener('click', () => {
+                    document.querySelector('.contacts-window').style.zIndex = 25;
+                });
+
+                document.querySelector('.targets-window').addEventListener('click', () => {
+                    document.querySelector('.targets-window').style.zIndex = 25;
+                });
+            }
+
+            window.showMailList = showMailList;
+
+            initTerminal();
+        })();
+    </script>
+</body>
+</html>
