@@ -8,6 +8,9 @@
 下载index.html双击运行即可
 
 
+还有，作者是中国人。
+
+
 A hacker game developed using AI, written entirely in pure Chinese, with the hope for understanding.
 
 
@@ -15,3 +18,6 @@ If there's time later, it will be translated into other languages
 
 
 Download index.html and double-click to run it
+
+
+And,author is a Chinese people......
